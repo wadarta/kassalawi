@@ -1,1 +1,1 @@
-Kassalawi v14 - same app, workflow prints short ERROR SUMMARY at end of log.
+Kassalawi v15 - PDF save via PdfDocument (fixes LayoutResultCallback not public build error) + print + delete cards by batch.

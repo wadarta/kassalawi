@@ -2,7 +2,9 @@ package com.kassalawi.app;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.pdf.PdfDocument;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.net.Uri;
@@ -10,9 +12,6 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
-import android.print.PageRange;
-import android.print.PrintDocumentAdapter;
-import android.print.PrintDocumentInfo;
 import android.provider.MediaStore;
 import android.widget.Toast;
 import java.io.File;
@@ -86,39 +85,38 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void savePdf(String html, String filename) {
             runOnUiThread(() -> preparePrintWeb(html, view -> {
+                PdfDocument doc = new PdfDocument();
                 try {
-                    PrintDocumentAdapter adapter =
-                            view.createPrintDocumentAdapter("Kassalawi cards");
-                    adapter.onLayout(null, printAttrs(), null,
-                            new PrintDocumentAdapter.LayoutResultCallback() {
-                        @Override public void onLayoutFinished(PrintDocumentInfo info,
-                                                                boolean changed) {
-                            try {
-                                Object[] target = openPdfTarget(filename);
-                                ParcelFileDescriptor fd = (ParcelFileDescriptor) target[0];
-                                Uri uri = (Uri) target[1];
-                                adapter.onWrite(new PageRange[]{PageRange.ALL_PAGES}, fd, null,
-                                        new PrintDocumentAdapter.WriteResultCallback() {
-                                    @Override public void onWriteFinished(PageRange[] pages) {
-                                        closeQuietly(fd);
-                                        finishPdfTarget(uri);
-                                        toast("اتحفظ PDF في التنزيلات: " + filename);
-                                    }
-                                    @Override public void onWriteFailed(CharSequence error) {
-                                        closeQuietly(fd);
-                                        toast("فشل حفظ PDF: " + error);
-                                    }
-                                });
-                            } catch (Exception e) {
-                                toast("فشل حفظ PDF: " + e.getMessage());
-                            }
-                        }
-                        @Override public void onLayoutFailed(CharSequence error) {
-                            toast("فشل تجهيز PDF: " + error);
-                        }
-                    }, null);
+                    int pageW = 595, pageH = 842;
+                    int viewW = Math.max(1, view.getWidth());
+                    int contentH = Math.max(view.getHeight(),
+                            (int) (view.getContentHeight() * view.getScale()));
+                    float scale = (float) pageW / viewW;
+                    int pages = Math.max(1,
+                            (int) Math.ceil(contentH * scale / pageH));
+                    for (int i = 0; i < pages; i++) {
+                        PdfDocument.PageInfo info =
+                                new PdfDocument.PageInfo.Builder(pageW, pageH, i).create();
+                        PdfDocument.Page page = doc.startPage(info);
+                        Canvas canvas = page.getCanvas();
+                        canvas.translate(0, -i * pageH);
+                        canvas.scale(scale, scale);
+                        view.draw(canvas);
+                        doc.finishPage(page);
+                    }
+                    Object[] target = openPdfTarget(filename);
+                    ParcelFileDescriptor fd = (ParcelFileDescriptor) target[0];
+                    Uri uri = (Uri) target[1];
+                    OutputStream out =
+                            new ParcelFileDescriptor.AutoCloseOutputStream(fd);
+                    doc.writeTo(out);
+                    out.close();
+                    finishPdfTarget(uri);
+                    toast("اتحفظ PDF في التنزيلات: " + filename);
                 } catch (Exception e) {
                     toast("فشل حفظ PDF: " + e.getMessage());
+                } finally {
+                    doc.close();
                 }
             }));
         }
@@ -175,6 +173,12 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 if (done[0]) return;
                 done[0] = true;
+                int contentH = (int) (view.getContentHeight() * view.getScale());
+                if (contentH > view.getHeight() && root != null) {
+                    printWeb.setLayoutParams(new FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT, contentH));
+                    printWeb.requestLayout();
+                }
                 new Handler(Looper.getMainLooper()).postDelayed(() -> onReady.run(view), 700);
             }
         });
