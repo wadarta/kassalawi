@@ -1,6 +1,156 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><style data-metaai-safe-area>:root { scroll-padding-top: var(--safe-area-scroll-padding-top, 0px); }
+<head>
+<script>
+/* Kassalawi local database: replaces the server /api/* calls inside the APK */
+(function(){
+  var KEY='kassalawi_db_v1';
+  var nativeFetch = window.fetch ? window.fetch.bind(window) : null;
+  function load(){
+    try{
+      var raw = (window.KassalawiStore && KassalawiStore.get(KEY)) || localStorage.getItem(KEY);
+      if(raw){ var d=JSON.parse(raw); if(d && d.settings) return d; }
+    }catch(e){}
+    return {profiles:[],users:[],nextProfileId:1,nextUserId:1,
+      settings:{routerName:'',host:'',username:'',password:'',vpnHost:'',vpnPort:'',ssid:'',theme:'dark'}};
+  }
+  function save(db){
+    var raw=JSON.stringify(db);
+    try{ if(window.KassalawiStore) KassalawiStore.set(KEY,raw); }catch(e){}
+    try{ localStorage.setItem(KEY,raw); }catch(e){}
+  }
+  function toSettings(s){return {routerName:s.routerName||'',host:s.host||'',username:s.username||'',
+    hasPassword:!!(s.password&&s.password.length),vpnHost:s.vpnHost||'',vpnPort:s.vpnPort||'',
+    ssid:s.ssid||'',theme:s.theme||'dark'};}
+  function expiry(from,value,unit){
+    if(!value) return null;
+    var d=new Date(from);
+    if(unit==='minutes') d.setMinutes(d.getMinutes()+value);
+    else if(unit==='hours') d.setHours(d.getHours()+value);
+    else if(unit==='days') d.setDate(d.getDate()+value);
+    else d.setMonth(d.getMonth()+value);
+    return d.toISOString();
+  }
+  function digits(len){
+    var s='',a=new Uint8Array(len);
+    (window.crypto||{}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function(_,i){a[i]=Math.floor(Math.random()*256);});
+    for(var i=0;i<a.length;i++) s+=String(a[i]%10);
+    return s;
+  }
+  function err(msg){ var e=new Error(msg); e.isLocalApiError=true; return e; }
+
+  var handlers={
+    getState:function(db){
+      return {profiles:db.profiles.slice().sort(function(a,b){return b.id-a.id;}),
+              users:db.users.slice().sort(function(a,b){return b.id-a.id;}).slice(0,2000),
+              settings:toSettings(db.settings)};
+    },
+    saveSettings:function(db,v){
+      var s=db.settings;
+      s.routerName=v.routerName||''; s.host=v.host||''; s.username=v.username||'';
+      if(v.password) s.password=v.password;
+      s.vpnHost=v.vpnHost||''; s.vpnPort=v.vpnPort||''; s.ssid=v.ssid||'';
+      return toSettings(s);
+    },
+    setTheme:function(db,v){ db.settings.theme=v.theme; return toSettings(db.settings); },
+    addProfile:function(db,v){
+      if(db.profiles.some(function(p){return p.name===v.name;})) throw err('اسم الباقة موجود قبل كده.');
+      var p={id:db.nextProfileId++,name:v.name,quotaValue:v.quotaValue,quotaUnit:v.quotaUnit,
+        durationMinutes:v.durationMinutes,validityValue:v.validityValue,validityUnit:v.validityUnit,
+        price:v.price,speedLimit:v.speedLimit||''};
+      db.profiles.push(p); return p;
+    },
+    deleteProfile:function(db,v){
+      db.profiles=db.profiles.filter(function(p){return p.id!==v.id;}); return {ok:true};
+    },
+    addUser:function(db,v){
+      if(db.users.some(function(u){return u.username===v.username;})) throw err('اسم المستخدم موجود قبل كده.');
+      var now=new Date(), connected=v.status==='connected';
+      var u={id:db.nextUserId++,username:v.username,password:v.password||'',profileName:v.profileName||'',
+        status:v.status,price:v.price,quotaMb:v.quotaMb,durationMinutes:v.durationMinutes,
+        validityValue:v.validityValue,validityUnit:v.validityUnit,openCard:false,ssid:'',distributor:'',
+        ip:'',mac:'',downMb:0,upMb:0,
+        firstLoginAt:connected?now.toISOString():null,
+        expiresAt:connected?expiry(now,v.validityValue,v.validityUnit):null,
+        connectedSince:connected?now.toISOString():null,createdAt:now.toISOString()};
+      db.users.push(u); return u;
+    },
+    updateUser:function(db,v){
+      var u=db.users.find(function(x){return x.id===v.id;});
+      if(!u) throw err('المستخدم غير موجود.');
+      var now=new Date();
+      if(v.status==='connected' && !u.firstLoginAt){
+        u.firstLoginAt=now.toISOString();
+        if(!u.openCard) u.expiresAt=expiry(now,u.validityValue,u.validityUnit);
+      }
+      u.connectedSince = v.status==='connected' ? (u.connectedSince||now.toISOString()) : null;
+      u.password=v.password; u.profileName=v.profileName; u.status=v.status; u.price=v.price;
+      u.ip=v.ip; u.mac=v.mac; u.downMb=v.downMb; u.upMb=v.upMb;
+      return u;
+    },
+    deleteUser:function(db,v){
+      db.users=db.users.filter(function(u){return u.id!==v.id;}); return {ok:true};
+    },
+    kickUser:function(db,v){
+      var u=db.users.find(function(x){return x.id===v.id;});
+      if(!u) throw err('الجلسة غير موجودة.');
+      u.status='active'; u.connectedSince=null; return u;
+    },
+    generateCards:function(db,v){
+      var existing={}; db.users.forEach(function(u){existing[u.username]=true;});
+      var made=[],names={},guard=0;
+      while(made.length<v.count && guard<v.count*30){
+        guard++;
+        var name=(v.prefix||'')+digits(v.usernameLength);
+        if(names[name]||existing[name]) continue;
+        names[name]=true;
+        var pass = v.loginMode==='usernameOnly' ? '' :
+                   v.loginMode==='identical' ? name : digits(v.passwordLength||v.usernameLength);
+        var u={id:db.nextUserId++,username:name,password:pass,profileName:v.profileName||'',
+          status:'available',price:v.price,quotaMb:v.quotaMb,durationMinutes:v.durationMinutes,
+          validityValue:v.validityValue,validityUnit:v.validityUnit,openCard:!!v.openCard,
+          ssid:v.ssid||'',distributor:v.distributor||'',ip:'',mac:'',downMb:0,upMb:0,
+          firstLoginAt:null,expiresAt:null,connectedSince:null,createdAt:new Date().toISOString()};
+        db.users.push(u); made.push(u);
+      }
+      return made.slice().sort(function(a,b){return b.id-a.id;});
+    }
+  };
+
+  function jsonResponse(body,status){
+    status=status||200;
+    if(typeof Response!=='undefined'){
+      return new Response(JSON.stringify(body),{status:status,
+        headers:{'content-type':'application/json'}});
+    }
+    return {status:status,ok:status>=200&&status<300,
+      json:function(){return Promise.resolve(body);},
+      text:function(){return Promise.resolve(JSON.stringify(body));}};
+  }
+
+  window.fetch=function(input,init){
+    var url='';
+    try{ url = (typeof input==='string') ? input : (input && input.url) || String(input); }catch(e){}
+    var m=url.match(/\/api\/([A-Za-z]+)(?:\?|$)/);
+    if(!m || !handlers[m[1]]){
+      if(nativeFetch) return nativeFetch(input,init);
+      return Promise.reject(new TypeError('Failed to fetch'));
+    }
+    var name=m[1];
+    var body=null;
+    try{ if(init && init.body) body=JSON.parse(init.body); }catch(e){}
+    return Promise.resolve().then(function(){
+      var db=load();
+      var result=handlers[name](db,body||{});
+      save(db);
+      return jsonResponse(result,200);
+    }).catch(function(e){
+      return jsonResponse({error:{code:'local',message:(e&&e.message)||'حصل خطأ.'}},400);
+    });
+  };
+})();
+</script>
+<style data-metaai-safe-area>:root { scroll-padding-top: var(--safe-area-scroll-padding-top, 0px); }
 [data-safe-area-inset-root]::before {
   background: inherit;
   content: "";
