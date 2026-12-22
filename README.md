@@ -1,2 +1,2 @@
-Kassalawi v6 - header below status bar, local database inside the phone.
+Kassalawi v7 - cards page rebuilt to match reference photos exactly.
 Upload contents to GitHub repo root, then Actions > Build APK > Run workflow.
