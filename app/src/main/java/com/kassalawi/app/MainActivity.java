@@ -6,7 +6,6 @@ import android.graphics.Color;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.net.Uri;
-import android.os.CancellationSignal;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,7 +16,6 @@ import android.print.PrintDocumentInfo;
 import android.provider.MediaStore;
 import android.widget.Toast;
 import java.io.File;
-import java.util.function.Consumer;
 import android.content.ClipboardManager;
 import android.graphics.Insets;
 import android.print.PrintAttributes;
@@ -56,6 +54,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private WebView printWeb;
     private FrameLayout root;
+
+    interface PrintReady { void run(WebView view); }
 
     public class Store {
         private final SharedPreferences prefs;
@@ -158,7 +158,7 @@ public class MainActivity extends Activity {
                 .build();
     }
 
-    private void preparePrintWeb(String html, Consumer<WebView> onReady) {
+    private void preparePrintWeb(String html, PrintReady onReady) {
         if (printWeb != null && root != null) root.removeView(printWeb);
         printWeb = new WebView(this);
         printWeb.setAlpha(0f);
@@ -175,7 +175,7 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 if (done[0]) return;
                 done[0] = true;
-                new Handler(Looper.getMainLooper()).postDelayed(() -> onReady.accept(view), 700);
+                new Handler(Looper.getMainLooper()).postDelayed(() -> onReady.run(view), 700);
             }
         });
         printWeb.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null);
@@ -184,13 +184,13 @@ public class MainActivity extends Activity {
     private Object[] openPdfTarget(String filename) throws Exception {
         if (Build.VERSION.SDK_INT >= 29) {
             ContentValues values = new ContentValues();
-            values.put(MediaStore.Downloads.DISPLAY_NAME, filename);
-            values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
-            values.put(MediaStore.Downloads.RELATIVE_PATH,
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
                     Environment.DIRECTORY_DOWNLOADS + "/Kassalawi");
-            values.put(MediaStore.Downloads.IS_PENDING, 1);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
             Uri uri = getContentResolver().insert(
-                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    MediaStore.Files.getContentUri("external"), values);
             if (uri == null) throw new IOException("ما قدرت أنشئ ملف PDF.");
             ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(uri, "w");
             if (fd == null) throw new IOException("ما قدرت أفتح ملف PDF.");
@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
         if (uri == null || Build.VERSION.SDK_INT < 29) return;
         try {
             ContentValues values = new ContentValues();
-            values.put(MediaStore.Downloads.IS_PENDING, 0);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
             getContentResolver().update(uri, values, null, null);
         } catch (Exception ignored) {}
     }
