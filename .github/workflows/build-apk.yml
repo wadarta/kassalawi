@@ -19,13 +19,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        run: |
+          curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          unzip -q gradle.zip
+          set +e
+          ./gradle-8.9/bin/gradle assembleDebug > build.log 2>&1
+          code=$?
+          echo "===== ERROR SUMMARY ====="
+          grep -E "error:|What went wrong|FAILED|Caused by|Could not|Execution failed" build.log | head -n 60
+          echo "===== LAST LINES ====="
+          tail -n 25 build.log
+          exit $code
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
