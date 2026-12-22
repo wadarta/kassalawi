@@ -1,2 +1,1 @@
-Kassalawi v13 - build fix for print/PDF code + delete cards from router by batch.
-Upload contents to GitHub repo root, then Actions > Build APK > Run workflow.
+Kassalawi v14 - same app, workflow prints short ERROR SUMMARY at end of log.
