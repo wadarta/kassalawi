@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><style>
+@media (max-width: 520px){
+  header .ms-auto{font-size:12px !important;padding:6px 10px !important;white-space:nowrap;}
+  header button{padding:8px !important;flex-shrink:0;}
+}
+</style>
+
 <script>
 /* Kassalawi local database: replaces the server /api/* calls inside the APK */
 (function(){
@@ -118,14 +124,8 @@
   };
 
   function jsonResponse(body,status){
-    status=status||200;
-    if(typeof Response!=='undefined'){
-      return new Response(JSON.stringify(body),{status:status,
-        headers:{'content-type':'application/json'}});
-    }
-    return {status:status,ok:status>=200&&status<300,
-      json:function(){return Promise.resolve(body);},
-      text:function(){return Promise.resolve(JSON.stringify(body));}};
+    return new Response(JSON.stringify(body),{status:status||200,
+      headers:{'content-type':'application/json'}});
   }
 
   window.fetch=function(input,init){
