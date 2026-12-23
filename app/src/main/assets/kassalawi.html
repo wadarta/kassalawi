@@ -128,6 +128,13 @@ select.kc-input{appearance:none;-webkit-appearance:none;}
     return {host:host,port:port||8728};
   }
   function routerConfigured(db){var s=db.settings;return !!((s.host||s.vpnHost)&&s.username);}
+  async function requireRouter(db){
+    if(!routerConfigured(db)) throw err('ما في ربط مع الراوتر. ادخل بيانات الراوتر في الإعدادات واضغط اختبار الاتصال أولاً.');
+    try{ await routerCall(db,[['/system/identity/print']]); }
+    catch(e){ db.settings.routerOk=false;
+      throw err('الراوتر ما متصل هسي، العملية اتوقفت وما اتعمل أي شي. '+(e.message||'')); }
+    db.settings.routerOk=true;
+  }
   function routerCall(db,commands){
     return new Promise(function(resolve,reject){
       var s=db.settings, ep=routerEndpoint(s);
@@ -192,15 +199,82 @@ select.kc-input{appearance:none;-webkit-appearance:none;}
     return true;
   }
 
+  async function syncFromRouter(db){
+    var res;
+    try{
+      res=await routerCall(db,[['/ip/hotspot/user/profile/print'],
+        ['/ip/hotspot/user/print'],['/ip/hotspot/active/print']]);
+    }catch(e){db.settings.routerOk=false;throw e;}
+    var rProfiles=rowsOf(res[0]), rUsers=rowsOf(res[1]), rActive=rowsOf(res[2]);
+    var oldP={}; db.profiles.forEach(function(p){oldP[p.name]=p;});
+    db.profiles=rProfiles.map(function(rp){
+      var lp=oldP[rp.name];
+      if(lp){ if(rp['rate-limit'])lp.speedLimit=rp['rate-limit']; return lp; }
+      return {id:db.nextProfileId++,name:rp.name,quotaValue:0,quotaUnit:'GB',
+        durationMinutes:0,validityValue:0,validityUnit:'days',price:0,
+        speedLimit:rp['rate-limit']||''};
+    });
+    var activeByUser={};
+    rActive.forEach(function(ra){activeByUser[ra.user]=ra;});
+    var oldU={}; db.users.forEach(function(u){oldU[u.username]=u;});
+    db.users=rUsers.map(function(ru){
+      var u=oldU[ru.name]||{id:db.nextUserId++,username:ru.name,password:'',
+        profileName:'',status:'available',price:0,quotaMb:0,durationMinutes:0,
+        validityValue:0,validityUnit:'days',openCard:false,ssid:'',distributor:'',
+        ip:'',mac:'',downMb:0,upMb:0,firstLoginAt:null,expiresAt:null,
+        connectedSince:null,createdAt:new Date().toISOString()};
+      u.password=ru.password||'';
+      var btok=String(ru.comment||'').split(/\s+/).find(function(t){
+        return /^[A-Za-z]{2}\d{8,}$/.test(t);});
+      if(btok)u.batch=btok;
+      var priceTok=String(ru.comment||'').match(/price:([0-9.]+)/);
+      if(priceTok && !u.price)u.price=+priceTok[1];
+      u.profileName=ru.profile||u.profileName;
+      u.quotaMb=ru['limit-bytes-total']?
+        Math.round(+ru['limit-bytes-total']/1048576):0;
+      u.durationMinutes=ru['limit-uptime']?
+        Math.round(parseDuration(ru['limit-uptime'])):0;
+      u.downMb=Math.round((+ru['bytes-out']||0)/1048576*10)/10;
+      u.upMb=Math.round((+ru['bytes-in']||0)/1048576*10)/10;
+      var ra=activeByUser[ru.name];
+      var bytes=(+ru['bytes-in']||0)+(+ru['bytes-out']||0);
+      if(ra){
+        u.status='connected'; u.ip=ra.address||''; u.mac=ra['mac-address']||'';
+        u.connectedSince=new Date(Date.now()-
+          parseDuration(ra.uptime)*60000).toISOString();
+        if(!u.firstLoginAt)u.firstLoginAt=u.connectedSince;
+      }else{
+        u.connectedSince=null; u.ip=''; u.mac='';
+        if(ru.disabled==='yes')u.status='suspended';
+        else if((ru['limit-bytes-total']&&bytes>=+ru['limit-bytes-total'])||
+          (ru['limit-uptime']&&parseDuration(ru.uptime)>=
+            parseDuration(ru['limit-uptime'])))u.status='expired';
+        else if(parseDuration(ru.uptime)>0||bytes>0)u.status='active';
+        else u.status='available';
+      }
+      return u;
+    });
+    db.settings.routerOk=true;
+    return {profiles:rProfiles.length,users:rUsers.length,active:rActive.length};
+  }
+
   var handlers={
     getState:function(db){
       return {profiles:db.profiles.slice().sort(function(a,b){return b.id-a.id;}),
               users:db.users.slice().sort(function(a,b){return b.id-a.id;}).slice(0,2000),
               settings:toSettings(db.settings)};
     },
-    saveSettings:function(db,v){
+    saveSettings:async function(db,v){
       applySettings(db,v); db.settings.routerOk=false;
-      return toSettings(db.settings);
+      if(!routerConfigured(db))
+        return {ok:true,message:'اتحفظت البيانات. اكتب IP الراوتر واسم المستخدم عشان الربط.'};
+      try{
+        var s=await syncFromRouter(db);
+        return {ok:true,message:'اتربط الراوتر ✓ اتجلبت '+s.users+
+          ' كرت و '+s.profiles+' بروفايل من الراوتر، والمتصلين الآن '+s.active+'.'};
+      }catch(e){
+        return {ok:false,message:'اتحفظت البيانات لكن الربط فشل: '+(e.message||'')};
+      }
     },
     testRouter:async function(db,v){
       applySettings(db,v);
@@ -208,68 +282,34 @@ select.kc-input{appearance:none;-webkit-appearance:none;}
         var res=await routerCall(db,[['/system/identity/print'],['/system/resource/print']]);
         var idn=rowsOf(res[0])[0]||{}, rsc=rowsOf(res[1])[0]||{};
         db.settings.routerOk=true; db.settings.routerIdentity=idn.name||'';
+        var s=await syncFromRouter(db);
         return {ok:true,message:'الاتصال نجح ✓ الراوتر: '+(idn.name||routerEndpoint(db.settings).host)+
-          (rsc.version?' — RouterOS '+rsc.version:'')+(rsc['board-name']?' — '+rsc['board-name']:'')};
+          (rsc.version?' — RouterOS '+rsc.version:'')+(rsc['board-name']?' — '+rsc['board-name']:'')+
+          ' — اتجلبت '+s.users+' كرت و '+s.profiles+' بروفايل، والمتصلين الآن '+s.active+'.'};
       }catch(e){db.settings.routerOk=false;throw e;}
     },
     syncRouter:async function(db,v){
       applySettings(db,v);
-      var res;
-      try{
-        res=await routerCall(db,[['/ip/hotspot/user/profile/print'],
-          ['/ip/hotspot/user/print'],['/ip/hotspot/active/print']]);
-      }catch(e){db.settings.routerOk=false;throw e;}
-      var rProfiles=rowsOf(res[0]), rUsers=rowsOf(res[1]), rActive=rowsOf(res[2]);
-      rProfiles.forEach(function(rp){
-        var lp=db.profiles.find(function(p){return p.name===rp.name;});
-        if(lp){if(rp['rate-limit'])lp.speedLimit=rp['rate-limit'];}
-        else db.profiles.push({id:db.nextProfileId++,name:rp.name,quotaValue:0,quotaUnit:'GB',
-          durationMinutes:0,validityValue:0,validityUnit:'days',price:0,speedLimit:rp['rate-limit']||''});
-      });
-      var activeByUser={};
-      rActive.forEach(function(ra){activeByUser[ra.user]=ra;});
-      rUsers.forEach(function(ru){
-        var u=db.users.find(function(x){return x.username===ru.name;});
-        if(!u){
-          u={id:db.nextUserId++,username:ru.name,password:'',profileName:'',status:'available',
-            price:0,quotaMb:0,durationMinutes:0,validityValue:0,validityUnit:'days',openCard:false,
-            ssid:'',distributor:'',ip:'',mac:'',downMb:0,upMb:0,firstLoginAt:null,expiresAt:null,
-            connectedSince:null,createdAt:new Date().toISOString()};
-          db.users.push(u);
-        }
-        u.password=ru.password||'';
-        var btok=String(ru.comment||'').split(/\s+/).find(function(t){return /^[A-Za-z]{2}\d{8,}$/.test(t);});
-        if(btok)u.batch=btok;
-        u.profileName=ru.profile||u.profileName;
-        if(ru['limit-bytes-total'])u.quotaMb=Math.round(+ru['limit-bytes-total']/1048576);
-        if(ru['limit-uptime'])u.durationMinutes=Math.round(parseDuration(ru['limit-uptime']));
-        u.downMb=Math.round((+ru['bytes-out']||0)/1048576*10)/10;
-        u.upMb=Math.round((+ru['bytes-in']||0)/1048576*10)/10;
-        var ra=activeByUser[ru.name];
-        if(ra){
-          u.status='connected'; u.ip=ra.address||''; u.mac=ra['mac-address']||'';
-          u.connectedSince=new Date(Date.now()-parseDuration(ra.uptime)*60000).toISOString();
-          if(!u.firstLoginAt)u.firstLoginAt=u.connectedSince;
-        }else{
-          u.connectedSince=null;
-          if(ru.disabled==='yes')u.status='suspended';
-          else if(parseDuration(ru.uptime)>0||(+ru['bytes-in']||0)+(+ru['bytes-out']||0)>0)u.status='active';
-          else if(u.status==='connected')u.status='active';
-        }
-      });
-      db.settings.routerOk=true;
-      return {ok:true,message:'تمت المزامنة ✓ الباقات: '+rProfiles.length+
-        ' — المستخدمين: '+rUsers.length+' — المتصلين الآن: '+rActive.length};
+      var s=await syncFromRouter(db);
+      return {ok:true,message:'تمت المزامنة ✓ الباقات: '+s.profiles+
+        ' — الكروت: '+s.users+' — المتصلين الآن: '+s.active};
     },
     setTheme:function(db,v){ db.settings.theme=v.theme; return toSettings(db.settings); },
-    addProfile:function(db,v){
+    addProfile:async function(db,v){
+      await requireRouter(db);
       if(db.profiles.some(function(p){return p.name===v.name;})) throw err('اسم الباقة موجود قبل كده.');
+      var pc=['/ip/hotspot/user/profile/add','=name='+v.name];
+      if(v.speedLimit)pc.push('=rate-limit='+v.speedLimit);
+      var pres=await routerCall(db,[pc]);
+      var pf=trapOf(pres[0]);
+      if(pf && !/already have|already exists/i.test(pf)) throw err('الراوتر رفض الباقة: '+pf);
       var p={id:db.nextProfileId++,name:v.name,quotaValue:v.quotaValue,quotaUnit:v.quotaUnit,
         durationMinutes:v.durationMinutes,validityValue:v.validityValue,validityUnit:v.validityUnit,
         price:v.price,speedLimit:v.speedLimit||''};
       db.profiles.push(p); return p;
     },
-    updateProfile:function(db,v){
+    updateProfile:async function(db,v){
+      await requireRouter(db);
       var p=db.profiles.find(function(x){return x.id===v.id||x.name===v.name;});
       if(!p) throw err('الباقة غير موجودة.');
       p.quotaValue=v.quotaValue;p.quotaUnit=v.quotaUnit;p.durationMinutes=v.durationMinutes;
@@ -277,11 +317,28 @@ select.kc-input{appearance:none;-webkit-appearance:none;}
       if(v.speedLimit!==undefined)p.speedLimit=v.speedLimit;
       return p;
     },
-    deleteProfile:function(db,v){
-      db.profiles=db.profiles.filter(function(p){return p.id!==v.id;}); return {ok:true};
+    deleteProfile:async function(db,v){
+      await requireRouter(db);
+      var p=db.profiles.find(function(x){return x.id===v.id;});
+      if(p){
+        var pr=await routerCall(db,[['/ip/hotspot/user/profile/print','?name='+p.name]]);
+        var rows=rowsOf(pr[0]);
+        if(rows.length){
+          var dr=await routerCall(db,[['/ip/hotspot/user/profile/remove','=.id='+rows[0]['.id']]]);
+          var df=trapOf(dr[0]); if(df) throw err('الراوتر رفض حذف الباقة: '+df);
+        }
+      }
+      db.profiles=db.profiles.filter(function(x){return x.id!==v.id;}); return {ok:true};
     },
-    addUser:function(db,v){
+    addUser:async function(db,v){
+      await requireRouter(db);
       if(db.users.some(function(u){return u.username===v.username;})) throw err('اسم المستخدم موجود قبل كده.');
+      var uc=['/ip/hotspot/user/add','=name='+v.username,'=password='+(v.password||v.username)];
+      if(v.profileName)uc.push('=profile='+v.profileName);
+      if(v.durationMinutes)uc.push('=limit-uptime='+fmtUptime(v.durationMinutes));
+      if(v.quotaMb)uc.push('=limit-bytes-total='+Math.round(v.quotaMb*1048576));
+      var ures=await routerCall(db,[uc]);
+      var uf=trapOf(ures[0]); if(uf) throw err('الراوتر رفض المستخدم: '+uf);
       var now=new Date(), connected=v.status==='connected';
       var u={id:db.nextUserId++,username:v.username,password:v.password||'',profileName:v.profileName||'',
         status:v.status,price:v.price,quotaMb:v.quotaMb,durationMinutes:v.durationMinutes,
@@ -292,7 +349,8 @@ select.kc-input{appearance:none;-webkit-appearance:none;}
         connectedSince:connected?now.toISOString():null,createdAt:now.toISOString()};
       db.users.push(u); return u;
     },
-    updateUser:function(db,v){
+    updateUser:async function(db,v){
+      await requireRouter(db);
       var u=db.users.find(function(x){return x.id===v.id;});
       if(!u) throw err('المستخدم غير موجود.');
       var now=new Date();
@@ -306,12 +364,14 @@ select.kc-input{appearance:none;-webkit-appearance:none;}
       return u;
     },
     deleteUser:async function(db,v){
+      await requireRouter(db);
       var u=db.users.find(function(x){return x.id===v.id;});
       if(u) await removeFromRouter(db,[u]);
       db.users=db.users.filter(function(x){return x.id!==v.id;});
       return {ok:true};
     },
     deleteUsers:async function(db,v){
+      await requireRouter(db);
       var ids=v.ids||[];
       var targets=v.all?db.users.slice():
         db.users.filter(function(u){return ids.indexOf(u.id)>-1;});
@@ -325,7 +385,8 @@ select.kc-input{appearance:none;-webkit-appearance:none;}
     kickUser:async function(db,v){
       var u=db.users.find(function(x){return x.id===v.id;});
       if(!u) throw err('الجلسة غير موجودة.');
-      if(routerConfigured(db)){
+      await requireRouter(db);
+      if(true){
         var res=await routerCall(db,[['/ip/hotspot/active/print','?user='+u.username]]);
         var rows=rowsOf(res[0]);
         if(rows.length){
@@ -401,6 +462,7 @@ select.kc-input{appearance:none;-webkit-appearance:none;}
         message:'تم حذف '+targets.length+' كرت من الراوتر نهائياً.'};
     },
     generateCards:async function(db,v){
+      await requireRouter(db);
       var bd=new Date(),bp=function(n){return (n<10?'0':'')+n;};
       var batch='ks'+String(bd.getFullYear()).slice(2)+bp(bd.getMonth()+1)+bp(bd.getDate())+
         bp(bd.getHours())+bp(bd.getMinutes())+bp(bd.getSeconds());
@@ -2563,7 +2625,7 @@ w("div",{children:[
   s("p",{className:"kc-note",children:"الحذف نهائي من المايكروتيك ويطرد المتصلين بالكروت المحذوفة فوراً. لحذف كرت واحد فقط: تبويب المستخدمين."})
  ]})
 ]})
-]})}function Cv({users:e,profiles:t}){let n=e.filter((o)=>o.status!=="available").reduce((o,i)=>o+i.price,0),r=e.reduce((o,i)=>o+i.downMb+i.upMb,0),l=$.useMemo(()=>{let o=new Map;for(let i of e){let u=i.profileName||"بدون باقة",a=o.get(u)??{count:0,sold:0,money:0};if(a.count++,i.status!=="available")a.sold++,a.money+=i.price;o.set(u,a)}return[...o.entries()]},[e]);return w("div",{className:"space-y-3",children:[w("div",{className:"grid grid-cols-2 gap-3",children:[w(Z,{children:[s("p",{className:"font-bold text-[var(--muted)]",children:"إجمالي الكروت"}),s("p",{className:"text-4xl font-black",children:e.length})]}),w(Z,{children:[s("p",{className:"font-bold text-[var(--muted)]",children:"المباعة / المستخدمة"}),s("p",{className:"text-4xl font-black",children:e.filter((o)=>o.status!=="available").length})]}),w(Z,{children:[s("p",{className:"font-bold text-[var(--muted)]",children:"الإيراد"}),w("p",{className:"text-3xl font-black",children:[n," جنيه"]})]}),w(Z,{children:[s("p",{className:"font-bold text-[var(--muted)]",children:"إجمالي التدفق"}),w("p",{className:"text-3xl font-black",dir:"ltr",style:{textAlign:"right"},children:[r.toFixed(1)," MB"]})]})]}),s("h2",{className:"pt-2 text-lg font-black",children:"حسب الباقة"}),w(Z,{children:[l.length===0&&s("p",{className:"py-4 text-center font-bold text-[var(--muted)]",children:"لا توجد بيانات بعد."}),s("div",{className:"space-y-2",children:l.map(([o,i])=>w("div",{className:"flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--input)] px-4 py-3",children:[s("span",{className:"min-w-0 flex-1 truncate font-black [overflow-wrap:anywhere]",children:o}),w("span",{className:"font-bold text-[var(--muted)]",children:[i.sold," من ",i.count," • ",i.money," جنيه"]})]},o))}),t.length>0&&w("p",{className:"mt-3 font-semibold text-[var(--muted)]",children:["الباقات المعرفة: ",t.map((o)=>o.name).join("، ")]})]})]})}function Ev({settings:e,profiles:t,busy:n,act:r,theme:l,toggleTheme:o}){let[i,u]=$.useState({routerName:e.routerName,host:e.host,username:e.username,password:"",vpnHost:e.vpnHost,vpnPort:e.vpnPort,ssid:e.ssid}),[a,d]=$.useState({name:"",speedLimit:"",quota:"",quotaUnit:"GB",duration:"",validity:"",validityUnit:"days",price:""}),[h,v]=$.useState(""),[rm,srm]=$.useState(""),[rb,srb]=$.useState(!1);let callRouter=async(path)=>{srb(!0),srm("جارٍ الاتصال بالراوتر…");try{let res=await fetch("/api/"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(i)}),data=await res.json();if(!res.ok)throw new Error(data?.error?.message||"فشل الاتصال بالراوتر.");srm(data.message||"تمام ✓");}catch(e2){srm(e2.message||"فشل الاتصال بالراوتر.");}finally{srb(!1)}};return w("div",{className:"space-y-3",children:[s("h2",{className:"text-lg font-black",children:"الباقات (بروفايلات الهوت سبوت)"}),w(Z,{children:[w("div",{className:"space-y-2",children:[t.map((p)=>w("div",{className:"flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--input)] px-4 py-3",children:[w("div",{className:"min-w-0 flex-1",children:[s("p",{className:"truncate text-lg font-black [overflow-wrap:anywhere]",children:p.name}),w("p",{className:"font-semibold text-[var(--muted)]",children:[p.quotaValue," ",p.quotaUnit==="GB"?"جيجا":"ميجا"," • ",Fu(p.durationMinutes)," • صلاحية ",p.validityValue," ",Nn[p.validityUnit]," من أول دخول • السعر ",p.price," جنيه",p.speedLimit?` • ${p.speedLimit}`:""]})]}),s("button",{"aria-label":`حذف باقة ${p.name}`,disabled:n,onClick:()=>r(()=>Ke.deleteProfile({id:p.id}),"تم حذف الباقة."),className:"shrink-0 rounded-2xl border border-[var(--line)] p-3 text-[var(--red)]",children:s(Sn,{size:18})})]},p.id)),t.length===0&&s("p",{className:"py-4 text-center font-bold text-[var(--muted)]",children:"لا توجد باقات بعد."})]}),w("div",{className:"mt-4 grid grid-cols-2 gap-3",children:[s(F,{label:"اسم الباقة الجديدة",children:s("input",{className:T,value:a.name,onChange:(p)=>d({...a,name:p.target.value}),placeholder:"مثال: يومي"})}),s(F,{label:"حد السرعة (اختياري)",children:s("input",{className:T,dir:"ltr",value:a.speedLimit,onChange:(p)=>d({...a,speedLimit:p.target.value}),placeholder:"2M/2M"})}),s(F,{label:"حصة الباقة",children:w("div",{className:"flex gap-2",children:[s("input",{className:T,type:"number",inputMode:"decimal",value:a.quota,onChange:(p)=>d({...a,quota:p.target.value})}),w("select",{"aria-label":"وحدة الحصة",className:`${T} w-24 shrink-0`,value:a.quotaUnit,onChange:(p)=>d({...a,quotaUnit:p.target.value}),children:[s("option",{value:"MB",children:"ميجا"}),s("option",{value:"GB",children:"جيجا"})]})]})}),s(F,{label:"ساعات الباقة",children:s("input",{className:T,type:"number",inputMode:"decimal",value:a.duration,onChange:(p)=>d({...a,duration:p.target.value})})}),s(F,{label:"الصلاحية من أول دخول",children:w("div",{className:"flex gap-2",children:[s("input",{className:T,type:"number",inputMode:"numeric",value:a.validity,onChange:(p)=>d({...a,validity:p.target.value})}),s("select",{"aria-label":"وحدة الصلاحية",className:`${T} w-24 shrink-0`,value:a.validityUnit,onChange:(p)=>d({...a,validityUnit:p.target.value}),children:Object.entries(Nn).map(([p,N])=>s("option",{value:p,children:N},p))})]})}),s(F,{label:"السعر (جنيه)",children:s("input",{className:T,type:"number",inputMode:"decimal",value:a.price,onChange:(p)=>d({...a,price:p.target.value})})})]}),h&&s("p",{role:"alert",className:"mt-3 font-bold text-[var(--red)]",children:h}),s("button",{disabled:n,onClick:()=>{if(!a.name.trim()){v("اكتب اسم الباقة أولاً.");return}v(""),r(()=>Ke.addProfile({name:a.name.trim(),quotaValue:q(a.quota),quotaUnit:a.quotaUnit,durationMinutes:Math.round(q(a.duration)*60),validityValue:Math.round(q(a.validity)),validityUnit:a.validityUnit,price:q(a.price),speedLimit:a.speedLimit}),"تمت إضافة الباقة."),d({name:"",speedLimit:"",quota:"",quotaUnit:"GB",duration:"",validity:"",validityUnit:"days",price:""})},className:"mt-4 w-full rounded-2xl bg-gradient-to-b from-cyan-300 to-cyan-600 py-3.5 text-lg font-black text-black disabled:opacity-50",children:"إضافة الباقة"})]}),s("h2",{className:"pt-2 text-lg font-black",children:"المظهر"}),w(Z,{children:[w("div",{className:"grid grid-cols-2 gap-2 rounded-3xl border border-[var(--line)] p-1.5",children:[s("button",{onClick:()=>l!=="dark"&&o(),className:`rounded-2xl py-3 font-black ${l==="dark"?"bg-[var(--surface2)] text-[var(--accent)]":"text-[var(--muted)]"}`,children:"غامق"}),s("button",{onClick:()=>l!=="light"&&o(),className:`rounded-2xl py-3 font-black ${l==="light"?"bg-[var(--surface2)] text-[var(--accent)]":"text-[var(--muted)]"}`,children:"أبيض تقني"})]}),s("p",{className:"mt-3 font-semibold text-[var(--muted)]",children:"الثيم الأبيض أوضح في الشمس والنهار، ويتغير فوراً ويفضل محفوظاً."})]}),s("h2",{className:"pt-2 text-lg font-black",children:"اتصال الراوتر — MikroTik RouterOS v7+"}),w(Z,{children:[w("div",{className:"grid grid-cols-2 gap-3",children:[s(F,{label:"اسم الراوتر",children:s("input",{className:T,value:i.routerName,onChange:(p)=>u({...i,routerName:p.target.value})})}),s(F,{label:"اسم الشبكة (SSID)",children:s("input",{className:T,value:i.ssid,onChange:(p)=>u({...i,ssid:p.target.value})})}),s(F,{label:"IP / هوست الراوتر",children:s("input",{className:T,dir:"ltr",value:i.host,onChange:(p)=>u({...i,host:p.target.value}),placeholder:"192.168.88.1"})}),s(F,{label:"اسم مستخدم الراوتر",children:s("input",{className:T,dir:"ltr",value:i.username,onChange:(p)=>u({...i,username:p.target.value})})}),s(F,{label:"كلمة مرور الراوتر",children:s("input",{className:T,type:"password",dir:"ltr",value:i.password,placeholder:e.hasPassword?"محفوظة — اتركها فارغة للإبقاء عليها":"",onChange:(p)=>u({...i,password:p.target.value})})}),s(F,{label:"VPN Host (اختياري)",children:s("input",{className:T,dir:"ltr",value:i.vpnHost,onChange:(p)=>u({...i,vpnHost:p.target.value})})}),s(F,{label:"VPN Port (اختياري)",children:s("input",{className:T,dir:"ltr",inputMode:"numeric",value:i.vpnPort,onChange:(p)=>u({...i,vpnPort:p.target.value})})})]}),s("button",{disabled:n,onClick:()=>r(()=>Ke.saveSettings(i),"تم حفظ بيانات الاتصال."),className:"mt-4 w-full rounded-2xl bg-gradient-to-b from-cyan-300 to-cyan-600 py-3.5 text-lg font-black text-black disabled:opacity-50",children:"حفظ بيانات الاتصال"}),w("div",{className:"mt-3 grid grid-cols-2 gap-3",children:[s("button",{disabled:n||rb,onClick:()=>callRouter("testRouter"),className:"rounded-2xl border border-[var(--accent)] py-3.5 text-lg font-black text-[var(--accent)] disabled:opacity-50",children:rb?"جارٍ الاتصال…":"اختبار الاتصال"}),s("button",{disabled:n||rb,onClick:()=>callRouter("syncRouter"),className:"rounded-2xl border border-[var(--line)] bg-[var(--surface2)] py-3.5 text-lg font-black disabled:opacity-50",children:"مزامنة من الراوتر"})]}),rm&&s("p",{role:"status",className:"mt-3 rounded-2xl border border-[var(--line)] bg-[var(--input)] px-4 py-3 font-bold leading-7",children:rm}),s("p",{className:"mt-3 leading-7 font-semibold text-[var(--muted)]",children:"اكتب IP الراوتر واسم المستخدم وكلمة المرور، واضغط اختبار الاتصال. لو بتتصل من بره الشبكة اكتب VPN Host والبورت. بعد نجاح الاختبار، توليد الكروت حيضيفها في الراوتر عديل، والمزامنة بتجيب الباقات والمستخدمين والمتصلين من الراوتر. اتأكد إن خدمة API مفعلة في الراوتر (بورت 8728)."})]})]})}Td.createRoot(document.getElementById("root")).render(s(zd.default.StrictMode,{children:s(Lu,{})}));
+]})}function Cv({users:e,profiles:t}){let n=e.filter((o)=>o.status!=="available").reduce((o,i)=>o+i.price,0),r=e.reduce((o,i)=>o+i.downMb+i.upMb,0),l=$.useMemo(()=>{let o=new Map;for(let i of e){let u=i.profileName||"بدون باقة",a=o.get(u)??{count:0,sold:0,money:0};if(a.count++,i.status!=="available")a.sold++,a.money+=i.price;o.set(u,a)}return[...o.entries()]},[e]);return w("div",{className:"space-y-3",children:[w("div",{className:"grid grid-cols-2 gap-3",children:[w(Z,{children:[s("p",{className:"font-bold text-[var(--muted)]",children:"إجمالي الكروت"}),s("p",{className:"text-4xl font-black",children:e.length})]}),w(Z,{children:[s("p",{className:"font-bold text-[var(--muted)]",children:"المباعة / المستخدمة"}),s("p",{className:"text-4xl font-black",children:e.filter((o)=>o.status!=="available").length})]}),w(Z,{children:[s("p",{className:"font-bold text-[var(--muted)]",children:"الإيراد"}),w("p",{className:"text-3xl font-black",children:[n," جنيه"]})]}),w(Z,{children:[s("p",{className:"font-bold text-[var(--muted)]",children:"إجمالي التدفق"}),w("p",{className:"text-3xl font-black",dir:"ltr",style:{textAlign:"right"},children:[r.toFixed(1)," MB"]})]})]}),s("h2",{className:"pt-2 text-lg font-black",children:"حسب الباقة"}),w(Z,{children:[l.length===0&&s("p",{className:"py-4 text-center font-bold text-[var(--muted)]",children:"لا توجد بيانات بعد."}),s("div",{className:"space-y-2",children:l.map(([o,i])=>w("div",{className:"flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--input)] px-4 py-3",children:[s("span",{className:"min-w-0 flex-1 truncate font-black [overflow-wrap:anywhere]",children:o}),w("span",{className:"font-bold text-[var(--muted)]",children:[i.sold," من ",i.count," • ",i.money," جنيه"]})]},o))}),t.length>0&&w("p",{className:"mt-3 font-semibold text-[var(--muted)]",children:["الباقات المعرفة: ",t.map((o)=>o.name).join("، ")]})]})]})}function Ev({settings:e,profiles:t,busy:n,act:r,theme:l,toggleTheme:o}){let[i,u]=$.useState({routerName:e.routerName,host:e.host,username:e.username,password:"",vpnHost:e.vpnHost,vpnPort:e.vpnPort,ssid:e.ssid}),[a,d]=$.useState({name:"",speedLimit:"",quota:"",quotaUnit:"GB",duration:"",validity:"",validityUnit:"days",price:""}),[h,v]=$.useState(""),[rm,srm]=$.useState(""),[rb,srb]=$.useState(!1);let callRouter=async(path)=>{srb(!0),srm("جارٍ الاتصال بالراوتر…");try{let res=await fetch("/api/"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(i)}),data=await res.json();if(!res.ok)throw new Error(data?.error?.message||"فشل الاتصال بالراوتر.");srm(data.message||"تمام ✓");await r(async()=>{},data.message||"تمام ✓");}catch(e2){srm(e2.message||"فشل الاتصال بالراوتر.");}finally{srb(!1)}};return w("div",{className:"space-y-3",children:[s("h2",{className:"text-lg font-black",children:"الباقات (بروفايلات الهوت سبوت)"}),w(Z,{children:[w("div",{className:"space-y-2",children:[t.map((p)=>w("div",{className:"flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--input)] px-4 py-3",children:[w("div",{className:"min-w-0 flex-1",children:[s("p",{className:"truncate text-lg font-black [overflow-wrap:anywhere]",children:p.name}),w("p",{className:"font-semibold text-[var(--muted)]",children:[p.quotaValue," ",p.quotaUnit==="GB"?"جيجا":"ميجا"," • ",Fu(p.durationMinutes)," • صلاحية ",p.validityValue," ",Nn[p.validityUnit]," من أول دخول • السعر ",p.price," جنيه",p.speedLimit?` • ${p.speedLimit}`:""]})]}),s("button",{"aria-label":`حذف باقة ${p.name}`,disabled:n,onClick:()=>r(()=>Ke.deleteProfile({id:p.id}),"تم حذف الباقة."),className:"shrink-0 rounded-2xl border border-[var(--line)] p-3 text-[var(--red)]",children:s(Sn,{size:18})})]},p.id)),t.length===0&&s("p",{className:"py-4 text-center font-bold text-[var(--muted)]",children:"لا توجد باقات بعد."})]}),w("div",{className:"mt-4 grid grid-cols-2 gap-3",children:[s(F,{label:"اسم الباقة الجديدة",children:s("input",{className:T,value:a.name,onChange:(p)=>d({...a,name:p.target.value}),placeholder:"مثال: يومي"})}),s(F,{label:"حد السرعة (اختياري)",children:s("input",{className:T,dir:"ltr",value:a.speedLimit,onChange:(p)=>d({...a,speedLimit:p.target.value}),placeholder:"2M/2M"})}),s(F,{label:"حصة الباقة",children:w("div",{className:"flex gap-2",children:[s("input",{className:T,type:"number",inputMode:"decimal",value:a.quota,onChange:(p)=>d({...a,quota:p.target.value})}),w("select",{"aria-label":"وحدة الحصة",className:`${T} w-24 shrink-0`,value:a.quotaUnit,onChange:(p)=>d({...a,quotaUnit:p.target.value}),children:[s("option",{value:"MB",children:"ميجا"}),s("option",{value:"GB",children:"جيجا"})]})]})}),s(F,{label:"ساعات الباقة",children:s("input",{className:T,type:"number",inputMode:"decimal",value:a.duration,onChange:(p)=>d({...a,duration:p.target.value})})}),s(F,{label:"الصلاحية من أول دخول",children:w("div",{className:"flex gap-2",children:[s("input",{className:T,type:"number",inputMode:"numeric",value:a.validity,onChange:(p)=>d({...a,validity:p.target.value})}),s("select",{"aria-label":"وحدة الصلاحية",className:`${T} w-24 shrink-0`,value:a.validityUnit,onChange:(p)=>d({...a,validityUnit:p.target.value}),children:Object.entries(Nn).map(([p,N])=>s("option",{value:p,children:N},p))})]})}),s(F,{label:"السعر (جنيه)",children:s("input",{className:T,type:"number",inputMode:"decimal",value:a.price,onChange:(p)=>d({...a,price:p.target.value})})})]}),h&&s("p",{role:"alert",className:"mt-3 font-bold text-[var(--red)]",children:h}),s("button",{disabled:n,onClick:()=>{if(!a.name.trim()){v("اكتب اسم الباقة أولاً.");return}v(""),r(()=>Ke.addProfile({name:a.name.trim(),quotaValue:q(a.quota),quotaUnit:a.quotaUnit,durationMinutes:Math.round(q(a.duration)*60),validityValue:Math.round(q(a.validity)),validityUnit:a.validityUnit,price:q(a.price),speedLimit:a.speedLimit}),"تمت إضافة الباقة."),d({name:"",speedLimit:"",quota:"",quotaUnit:"GB",duration:"",validity:"",validityUnit:"days",price:""})},className:"mt-4 w-full rounded-2xl bg-gradient-to-b from-cyan-300 to-cyan-600 py-3.5 text-lg font-black text-black disabled:opacity-50",children:"إضافة الباقة"})]}),s("h2",{className:"pt-2 text-lg font-black",children:"المظهر"}),w(Z,{children:[w("div",{className:"grid grid-cols-2 gap-2 rounded-3xl border border-[var(--line)] p-1.5",children:[s("button",{onClick:()=>l!=="dark"&&o(),className:`rounded-2xl py-3 font-black ${l==="dark"?"bg-[var(--surface2)] text-[var(--accent)]":"text-[var(--muted)]"}`,children:"غامق"}),s("button",{onClick:()=>l!=="light"&&o(),className:`rounded-2xl py-3 font-black ${l==="light"?"bg-[var(--surface2)] text-[var(--accent)]":"text-[var(--muted)]"}`,children:"أبيض تقني"})]}),s("p",{className:"mt-3 font-semibold text-[var(--muted)]",children:"الثيم الأبيض أوضح في الشمس والنهار، ويتغير فوراً ويفضل محفوظاً."})]}),s("h2",{className:"pt-2 text-lg font-black",children:"اتصال الراوتر — MikroTik RouterOS v7+"}),w(Z,{children:[w("div",{className:"grid grid-cols-2 gap-3",children:[s(F,{label:"اسم الراوتر",children:s("input",{className:T,value:i.routerName,onChange:(p)=>u({...i,routerName:p.target.value})})}),s(F,{label:"اسم الشبكة (SSID)",children:s("input",{className:T,value:i.ssid,onChange:(p)=>u({...i,ssid:p.target.value})})}),s(F,{label:"IP / هوست الراوتر",children:s("input",{className:T,dir:"ltr",value:i.host,onChange:(p)=>u({...i,host:p.target.value}),placeholder:"192.168.88.1"})}),s(F,{label:"اسم مستخدم الراوتر",children:s("input",{className:T,dir:"ltr",value:i.username,onChange:(p)=>u({...i,username:p.target.value})})}),s(F,{label:"كلمة مرور الراوتر",children:s("input",{className:T,type:"password",dir:"ltr",value:i.password,placeholder:e.hasPassword?"محفوظة — اتركها فارغة للإبقاء عليها":"",onChange:(p)=>u({...i,password:p.target.value})})}),s(F,{label:"VPN Host (اختياري)",children:s("input",{className:T,dir:"ltr",value:i.vpnHost,onChange:(p)=>u({...i,vpnHost:p.target.value})})}),s(F,{label:"VPN Port (اختياري)",children:s("input",{className:T,dir:"ltr",inputMode:"numeric",value:i.vpnPort,onChange:(p)=>u({...i,vpnPort:p.target.value})})})]}),s("button",{disabled:n,onClick:()=>callRouter("saveSettings"),className:"mt-4 w-full rounded-2xl bg-gradient-to-b from-cyan-300 to-cyan-600 py-3.5 text-lg font-black text-black disabled:opacity-50",children:"حفظ وربط الراوتر وجلب كروته"}),w("div",{className:"mt-3 grid grid-cols-2 gap-3",children:[s("button",{disabled:n||rb,onClick:()=>callRouter("testRouter"),className:"rounded-2xl border border-[var(--accent)] py-3.5 text-lg font-black text-[var(--accent)] disabled:opacity-50",children:rb?"جارٍ الاتصال…":"اختبار الاتصال"}),s("button",{disabled:n||rb,onClick:()=>callRouter("syncRouter"),className:"rounded-2xl border border-[var(--line)] bg-[var(--surface2)] py-3.5 text-lg font-black disabled:opacity-50",children:"مزامنة من الراوتر"})]}),rm&&s("p",{role:"status",className:"mt-3 rounded-2xl border border-[var(--line)] bg-[var(--input)] px-4 py-3 font-bold leading-7",children:rm}),s("p",{className:"mt-3 leading-7 font-semibold text-[var(--muted)]",children:"اكتب IP الراوتر واسم المستخدم وكلمة المرور، واضغط اختبار الاتصال. لو بتتصل من بره الشبكة اكتب VPN Host والبورت. بعد نجاح الاختبار، توليد الكروت حيضيفها في الراوتر عديل، والمزامنة بتجيب الباقات والمستخدمين والمتصلين من الراوتر. اتأكد إن خدمة API مفعلة في الراوتر (بورت 8728)."})]})]})}Td.createRoot(document.getElementById("root")).render(s(zd.default.StrictMode,{children:s(Lu,{})}));
 </script>
   <script data-metaai-external-links="1">(function(){function m(a){var h=a.getAttribute("href");if(!h)return;try{var u=new URL(h,document.baseURI);if(((u.protocol==="http:"||u.protocol==="https:")&&u.host!==location.host)||u.protocol==="mailto:"||u.protocol==="tel:"||u.protocol==="sms:"){a.target="_blank";a.rel="noopener noreferrer";}}catch(e){}}function s(){document.querySelectorAll("a[href]").forEach(m);}if(document.readyState!=="loading"){s();}else{document.addEventListener("DOMContentLoaded",s);}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(a){m(a);}},true);})();</script>
   <script type="application/json" data-clippy-inline-media-manifest="1">{"version":1,"slots":[]}</script>
