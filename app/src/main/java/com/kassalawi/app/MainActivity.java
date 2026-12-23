@@ -131,7 +131,11 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     try {
                         out.put("ok", false);
-                        out.put("error", friendlyError(e));
+                        String ep = "";
+                    try { JSONObject r2 = new JSONObject(json);
+                        ep = " [" + r2.optString("host","") + ":" + r2.optInt("port",8728) + "]";
+                    } catch (Exception ignored2) {}
+                    out.put("error", friendlyError(e) + ep);
                     } catch (Exception ignored) {}
                 }
                 final String payload = out.toString();
