@@ -1,1 +1,1 @@
-Kassalawi v18 - on save/connect auto-fetch all router cards and profiles, replacing local lists.
+Kassalawi v19 - smaller fonts matching reference app (root 13px, labels ~14, titles ~16).
