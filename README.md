@@ -1,1 +1,1 @@
-Kassalawi v26 - WhatsApp button to owner in activation screen and settings.
+Kassalawi v27 - WhatsApp activation sends device code alone.

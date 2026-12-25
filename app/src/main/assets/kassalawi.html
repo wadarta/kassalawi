@@ -2801,7 +2801,7 @@ w("div",{children:[
       document.getElementById('ks-close').onclick=function(){ov.parentNode.removeChild(ov);};
     }
     document.getElementById('ks-wa').onclick=function(){
-      var text='السلام عليكم، عايز أفعّل برنامج كسلاوي. كود الجهاز: '+dev;
+      var text=dev;
       var url='https://wa.me/249123878576?text='+encodeURIComponent(text);
       try{
         if(window.KassalawiStore&&KassalawiStore.openUrl)KassalawiStore.openUrl(url);
