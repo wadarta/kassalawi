@@ -2638,5 +2638,133 @@ w("div",{children:[
 </script>
   <script data-metaai-external-links="1">(function(){function m(a){var h=a.getAttribute("href");if(!h)return;try{var u=new URL(h,document.baseURI);if(((u.protocol==="http:"||u.protocol==="https:")&&u.host!==location.host)||u.protocol==="mailto:"||u.protocol==="tel:"||u.protocol==="sms:"){a.target="_blank";a.rel="noopener noreferrer";}}catch(e){}}function s(){document.querySelectorAll("a[href]").forEach(m);}if(document.readyState!=="loading"){s();}else{document.addEventListener("DOMContentLoaded",s);}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(a){m(a);}},true);})();</script>
   <script type="application/json" data-clippy-inline-media-manifest="1">{"version":1,"slots":[]}</script>
+
+<script>
+(function(){
+  var SECRET="KS-32532c8875956b1445c84c77d6fe219b";
+  var TRIAL_MS=3*24*60*60*1000;
+  function storeGet(k){try{return (window.KassalawiStore&&KassalawiStore.get(k))||localStorage.getItem(k);}catch(e){return null;}}
+  function storeSet(k,v){try{if(window.KassalawiStore)KassalawiStore.set(k,v);}catch(e){}try{localStorage.setItem(k,v);}catch(e){}}
+  function deviceCode(){
+    var d=storeGet('kassalawi_device_v1');
+    if(!d){
+      var a=new Uint8Array(6);crypto.getRandomValues(a);
+      d='KS-'+Array.from(a).map(function(b){return b.toString(16).padStart(2,'0');}).join('').toUpperCase();
+      storeSet('kassalawi_device_v1',d);
+    }
+    return d;
+  }
+  function effNow(){
+    var seen=+storeGet('kassalawi_trial_seen_v1')||0;
+    var n=Date.now();
+    if(n>seen){storeSet('kassalawi_trial_seen_v1',String(n));seen=n;}
+    return seen;
+  }
+  function trialStart(){return +storeGet('kassalawi_trial_v1')||0;}
+  function trialRemaining(){
+    var s=trialStart();
+    if(!s)return null;
+    return TRIAL_MS-(effNow()-s);
+  }
+  function remainingText(ms){
+    var hours=Math.ceil(ms/3600000);
+    if(hours>48)return 'باقي 3 أيام';
+    if(hours>24)return 'باقي يومين';
+    if(hours>1)return 'باقي '+hours+' ساعة';
+    return 'باقي أقل من ساعة';
+  }
+  async function expected(dev,exp){
+    var data=new TextEncoder().encode(dev+'|'+exp+'|'+SECRET);
+    var h=await crypto.subtle.digest('SHA-256',data);
+    return Array.from(new Uint8Array(h)).map(function(b){return b.toString(16).padStart(2,'0');}).join('').toUpperCase().slice(0,8);
+  }
+  async function valid(code){
+    code=String(code||'').trim().toUpperCase().replace(/\s+/g,'');
+    var m=code.match(/^KS-(\d{4})-([0-9A-F]{4})-([0-9A-F]{4})$/);
+    if(!m)return false;
+    var exp=m[1], now=new Date();
+    var cur=String(now.getFullYear()).slice(2)+String(now.getMonth()+1).padStart(2,'0');
+    if(exp<cur)return false;
+    return (await expected(deviceCode(),exp))===(m[2]+m[3]);
+  }
+  function showBanner(){
+    var rem=trialRemaining();
+    if(rem===null||rem<=0)return;
+    var old=document.getElementById('ks-trial-banner');
+    if(old)old.remove();
+    var b=document.createElement('button');
+    b.id='ks-trial-banner';
+    b.textContent='التشغيل المجاني: '+remainingText(rem)+'، اضغط للتفعيل';
+    b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483646;background:#07202b;color:#2dd4bf;border:1px solid #22d3ee;border-radius:999px;padding:6px 16px;font-size:13px;font-weight:900;font-family:Cairo,system-ui,sans-serif;direction:rtl;white-space:nowrap';
+    b.onclick=function(){showOverlay();};
+    document.body.appendChild(b);
+  }
+  function showOverlay(){
+    var old=document.getElementById('ks-license');
+    if(old)old.remove();
+    var dev=deviceCode();
+    var rem=trialRemaining();
+    var trialAvail=(rem===null);
+    var trialActive=(rem!==null&&rem>0);
+    var sub=trialAvail?'جرّب البرنامج مجاناً 3 أيام أو فعّلو من المالك'
+      :trialActive?'انت في التشغيل المجاني، فعّل البرنامج عشان يستمر بعد انتهاء المدة'
+      :'انتهى التشغيل المجاني، فعّل البرنامج للمتابعة';
+    var ov=document.createElement('div');
+    ov.id='ks-license';
+    ov.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#04141c;color:#fff;direction:rtl;font-family:Cairo,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;overflow:auto';
+    ov.innerHTML='<div style="width:100%;max-width:420px;background:#07202b;border:1px solid #164e63;border-radius:24px;padding:24px;box-sizing:border-box">'
+      +'<h1 style="margin:0 0 6px;font-size:26px;font-weight:900;text-align:center">كسلاوي</h1>'
+      +'<p style="margin:0 0 18px;text-align:center;color:#94a3b8;font-weight:700">'+sub+'</p>'
+      +(trialAvail?'<button id="ks-trial" style="width:100%;margin-bottom:18px;padding:14px;border-radius:14px;border:0;background:linear-gradient(180deg,#5eead4,#0d9488);color:#000;font-size:18px;font-weight:900;font-family:inherit">تشغيل مجاني لمدة 3 أيام</button>':'')
+      +'<p style="margin:0 0 8px;font-weight:800">كود الجهاز، أرسلو للمالك:</p>'
+      +'<div dir="ltr" style="background:#04141c;border:1px dashed #22d3ee;border-radius:14px;padding:14px;text-align:center;font-size:20px;font-weight:900;letter-spacing:1px">'+dev+'</div>'
+      +'<button id="ks-copy" style="width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1px solid #22d3ee;background:transparent;color:#22d3ee;font-size:16px;font-weight:900;font-family:inherit">نسخ كود الجهاز</button>'
+      +'<p style="margin:18px 0 8px;font-weight:800">كود التفعيل:</p>'
+      +'<input id="ks-code" dir="ltr" placeholder="KS-0000-0000-0000" style="width:100%;box-sizing:border-box;background:#04141c;border:1px solid #164e63;border-radius:14px;padding:14px;color:#fff;font-size:17px;font-weight:800;text-align:center;font-family:inherit">'
+      +'<button id="ks-go" style="width:100%;margin-top:12px;padding:14px;border-radius:14px;border:0;background:linear-gradient(180deg,#67e8f9,#0891b2);color:#000;font-size:18px;font-weight:900;font-family:inherit">تفعيل البرنامج</button>'
+      +(trialActive?'<button id="ks-close" style="width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1px solid #164e63;background:transparent;color:#94a3b8;font-size:16px;font-weight:900;font-family:inherit">إغلاق والمتابعة مجاناً</button>':'')
+      +'<p id="ks-msg" style="margin:12px 0 0;text-align:center;font-weight:800;color:#fb7185;min-height:24px"></p></div>';
+    document.body.appendChild(ov);
+    if(trialAvail){
+      document.getElementById('ks-trial').onclick=function(){
+        storeSet('kassalawi_trial_v1',String(effNow()));
+        ov.remove();
+        showBanner();
+      };
+    }
+    if(trialActive){
+      document.getElementById('ks-close').onclick=function(){ov.remove();};
+    }
+    document.getElementById('ks-copy').onclick=function(){
+      try{if(window.KassalawiStore&&KassalawiStore.copyText)KassalawiStore.copyText(dev);}catch(e){}
+      var msg=document.getElementById('ks-msg');
+      msg.style.color='#2dd4bf';
+      msg.textContent='اتنسخ كود الجهاز.';
+    };
+    document.getElementById('ks-go').onclick=async function(){
+      var code=document.getElementById('ks-code').value;
+      if(await valid(code)){
+        storeSet('kassalawi_license_v1',code.trim().toUpperCase());
+        ov.remove();
+        var banner=document.getElementById('ks-trial-banner');
+        if(banner)banner.remove();
+      }else{
+        var msg=document.getElementById('ks-msg');
+        msg.style.color='#fb7185';
+        msg.textContent='كود التفعيل غلط أو منتهي، اتأكد منو.';
+      }
+    };
+  }
+  async function start(){
+    var saved=storeGet('kassalawi_license_v1');
+    if(saved && await valid(saved))return;
+    var rem=trialRemaining();
+    if(rem!==null&&rem>0){showBanner();return;}
+    showOverlay();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
+  else start();
+})();
+</script>
 </body>
 </html>
