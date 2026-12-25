@@ -16,15 +16,14 @@ import android.provider.MediaStore;
 import android.widget.Toast;
 import java.io.File;
 import android.content.ClipboardManager;
-import android.graphics.Insets;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebChromeClient;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import java.io.BufferedInputStream;
@@ -246,16 +245,8 @@ public class MainActivity extends Activity {
         // Keep the app header below the phone status bar (clock / battery / signal)
         // and the bottom menu above the system navigation buttons.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top, bottom;
-            if (Build.VERSION.SDK_INT >= 30) {
-                Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
-                top = bars.top;
-                bottom = bars.bottom;
-            } else {
-                top = insets.getSystemWindowInsetTop();
-                bottom = insets.getSystemWindowInsetBottom();
-            }
-            v.setPadding(0, top, 0, bottom);
+            v.setPadding(0, insets.getSystemWindowInsetTop(),
+                    0, insets.getSystemWindowInsetBottom());
             return insets;
         });
         setContentView(root);
@@ -270,8 +261,10 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
+        s.setTextZoom(100);
         web.addJavascriptInterface(new Store(this), "KassalawiStore");
         web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient());
         web.loadUrl("file:///android_asset/kassalawi.html");
     }
 

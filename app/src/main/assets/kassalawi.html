@@ -2401,6 +2401,26 @@ input[type=number]{
 </head>
 <body>
   <div id="root"></div>
+<script>
+(function(){
+  function check(){
+    var ok=true;
+    try{eval('var o={a:1};o&&o.a');eval('var p={a:1};p?.a');}catch(e){ok=false;}
+    try{if(!window.CSS||!CSS.supports('display','grid'))ok=false;}catch(e){}
+    if(!ok){
+      window.__ksOldWebView=true;
+      document.body.innerHTML='<div style="direction:rtl;font-family:system-ui,sans-serif;background:#04141c;color:#fff;min-height:100vh;padding:28px 20px;box-sizing:border-box">'
+      +'<h1 style="font-size:26px;text-align:center">كسلاوي</h1>'
+      +'<p style="font-size:18px;font-weight:700;line-height:2;text-align:center">المتصفح الداخلي في التلفون ده قديم، والبرنامج محتاج تحديثو عشان يشتغل.</p>'
+      +'<p style="font-size:17px;line-height:2.1">1. افتح متجر Play<br>2. ابحث عن: Android System WebView<br>3. اضغط تحديث، وحدّث Chrome كمان لو ظهر ليك<br>4. بعد التحديث افتح كسلاوي تاني</p>'
+      +'<p style="font-size:16px;color:#94a3b8;line-height:2;text-align:center">لو ما لقيت تحديث، جرّب تلفون أندرويد 7 أو أحدث.</p></div>';
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',check);
+  else check();
+})();
+</script>
+
   
   <script type="module">var Ld=Object.create;var{getPrototypeOf:Ud,defineProperty:lo,getOwnPropertyNames:Rd}=Object;var Od=Object.prototype.hasOwnProperty;var Ge=(e,t,n)=>{n=e!=null?Ld(Ud(e)):{};let r=t||!e||!e.__esModule?lo(n,"default",{value:e,enumerable:!0}):n;for(let l of Rd(e))if(!Od.call(r,l))lo(r,l,{get:()=>e[l],enumerable:!0});return r};var Lr=(e,t)=>()=>(t||e((t={exports:{}}).exports,t),t.exports);var Dd=(e,t)=>{for(var n in t)lo(e,n,{get:t[n],enumerable:!0,configurable:!0,set:(r)=>t[n]=()=>r})};var Id=(e,t)=>()=>(e&&(t=e(e=0)),t);var _t=Lr((jd)=>{var Cn=Symbol.for("react.element"),$d=Symbol.for("react.portal"),Vd=Symbol.for("react.fragment"),Bd=Symbol.for("react.strict_mode"),Ad=Symbol.for("react.profiler"),Hd=Symbol.for("react.provider"),Qd=Symbol.for("react.context"),Wd=Symbol.for("react.forward_ref"),Kd=Symbol.for("react.suspense"),Gd=Symbol.for("react.memo"),Yd=Symbol.for("react.lazy"),Ru=Symbol.iterator;function Xd(e){if(e===null||typeof e!=="object")return null;return e=Ru&&e[Ru]||e["@@iterator"],typeof e==="function"?e:null}var Iu={isMounted:function(){return!1},enqueueForceUpdate:function(){},enqueueReplaceState:function(){},enqueueSetState:function(){}},$u=Object.assign,Vu={};function Qt(e,t,n){this.props=e,this.context=t,this.refs=Vu,this.updater=n||Iu}Qt.prototype.isReactComponent={};Qt.prototype.setState=function(e,t){if(typeof e!=="object"&&typeof e!=="function"&&e!=null)throw Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");this.updater.enqueueSetState(this,e,t,"setState")};Qt.prototype.forceUpdate=function(e){this.updater.enqueueForceUpdate(this,e,"forceUpdate")};function Bu(){}Bu.prototype=Qt.prototype;function io(e,t,n){this.props=e,this.context=t,this.refs=Vu,this.updater=n||Iu}var uo=io.prototype=new Bu;uo.constructor=io;$u(uo,Qt.prototype);uo.isPureReactComponent=!0;var Ou=Array.isArray,Au=Object.prototype.hasOwnProperty,ao={current:null},Hu={key:!0,ref:!0,__self:!0,__source:!0};function Qu(e,t,n){var r,l={},o=null,i=null;if(t!=null)for(r in t.ref!==void 0&&(i=t.ref),t.key!==void 0&&(o=""+t.key),t)Au.call(t,r)&&!Hu.hasOwnProperty(r)&&(l[r]=t[r]);var u=arguments.length-2;if(u===1)l.children=n;else if(1<u){for(var a=Array(u),d=0;d<u;d++)a[d]=arguments[d+2];l.children=a}if(e&&e.defaultProps)for(r in u=e.defaultProps,u)l[r]===void 0&&(l[r]=u[r]);return{$$typeof:Cn,type:e,key:o,ref:i,props:l,_owner:ao.current}}function qd(e,t){return{$$typeof:Cn,type:e.type,key:t,ref:e.ref,props:e.props,_owner:e._owner}}function so(e){return typeof e==="object"&&e!==null&&e.$$typeof===Cn}function Zd(e){var t={"=":"=0",":":"=2"};return"$"+e.replace(/[=:]/g,function(n){return t[n]})}var Du=/\/+/g;function oo(e,t){return typeof e==="object"&&e!==null&&e.key!=null?Zd(""+e.key):t.toString(36)}function Rr(e,t,n,r,l){var o=typeof e;if(o==="undefined"||o==="boolean")e=null;var i=!1;if(e===null)i=!0;else switch(o){case"string":case"number":i=!0;break;case"object":switch(e.$$typeof){case Cn:case $d:i=!0}}if(i)return i=e,l=l(i),e=r===""?"."+oo(i,0):r,Ou(l)?(n="",e!=null&&(n=e.replace(Du,"$&/")+"/"),Rr(l,t,n,"",function(d){return d})):l!=null&&(so(l)&&(l=qd(l,n+(!l.key||i&&i.key===l.key?"":(""+l.key).replace(Du,"$&/")+"/")+e)),t.push(l)),1;if(i=0,r=r===""?".":r+":",Ou(e))for(var u=0;u<e.length;u++){o=e[u];var a=r+oo(o,u);i+=Rr(o,t,n,a,l)}else if(a=Xd(e),typeof a==="function")for(e=a.call(e),u=0;!(o=e.next()).done;)o=o.value,a=r+oo(o,u++),i+=Rr(o,t,n,a,l);else if(o==="object")throw t=String(e),Error("Objects are not valid as a React child (found: "+(t==="[object Object]"?"object with keys {"+Object.keys(e).join(", ")+"}":t)+"). If you meant to render a collection of children, use an array instead.");return i}function Ur(e,t,n){if(e==null)return e;var r=[],l=0;return Rr(e,r,"","",function(o){return t.call(n,o,l++)}),r}function Jd(e){if(e._status===-1){var t=e._result;t=t(),t.then(function(n){if(e._status===0||e._status===-1)e._status=1,e._result=n},function(n){if(e._status===0||e._status===-1)e._status=2,e._result=n}),e._status===-1&&(e._status=0,e._result=t)}if(e._status===1)return e._result.default;throw e._result}var se={current:null},Or={transition:null},bd={ReactCurrentDispatcher:se,ReactCurrentBatchConfig:Or,ReactCurrentOwner:ao};function Wu(){throw Error("act(...) is not supported in production builds of React.")}jd.Children={map:Ur,forEach:function(e,t,n){Ur(e,function(){t.apply(this,arguments)},n)},count:function(e){var t=0;return Ur(e,function(){t++}),t},toArray:function(e){return Ur(e,function(t){return t})||[]},only:function(e){if(!so(e))throw Error("React.Children.only expected to receive a single React element child.");return e}};jd.Component=Qt;jd.Fragment=Vd;jd.Profiler=Ad;jd.PureComponent=io;jd.StrictMode=Bd;jd.Suspense=Kd;jd.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED=bd;jd.act=Wu;jd.cloneElement=function(e,t,n){if(e===null||e===void 0)throw Error("React.cloneElement(...): The argument must be a React element, but you passed "+e+".");var r=$u({},e.props),l=e.key,o=e.ref,i=e._owner;if(t!=null){if(t.ref!==void 0&&(o=t.ref,i=ao.current),t.key!==void 0&&(l=""+t.key),e.type&&e.type.defaultProps)var u=e.type.defaultProps;for(a in t)Au.call(t,a)&&!Hu.hasOwnProperty(a)&&(r[a]=t[a]===void 0&&u!==void 0?u[a]:t[a])}var a=arguments.length-2;if(a===1)r.children=n;else if(1<a){u=Array(a);for(var d=0;d<a;d++)u[d]=arguments[d+2];r.children=u}return{$$typeof:Cn,type:e.type,key:l,ref:o,props:r,_owner:i}};jd.createContext=function(e){return e={$$typeof:Qd,_currentValue:e,_currentValue2:e,_threadCount:0,Provider:null,Consumer:null,_defaultValue:null,_globalName:null},e.Provider={$$typeof:Hd,_context:e},e.Consumer=e};jd.createElement=Qu;jd.createFactory=function(e){var t=Qu.bind(null,e);return t.type=e,t};jd.createRef=function(){return{current:null}};jd.forwardRef=function(e){return{$$typeof:Wd,render:e}};jd.isValidElement=so;jd.lazy=function(e){return{$$typeof:Yd,_payload:{_status:-1,_result:e},_init:Jd}};jd.memo=function(e,t){return{$$typeof:Gd,type:e,compare:t===void 0?null:t}};jd.startTransition=function(e){var t=Or.transition;Or.transition={};try{e()}finally{Or.transition=t}};jd.unstable_act=Wu;jd.useCallback=function(e,t){return se.current.useCallback(e,t)};jd.useContext=function(e){return se.current.useContext(e)};jd.useDebugValue=function(){};jd.useDeferredValue=function(e){return se.current.useDeferredValue(e)};jd.useEffect=function(e,t){return se.current.useEffect(e,t)};jd.useId=function(){return se.current.useId()};jd.useImperativeHandle=function(e,t,n){return se.current.useImperativeHandle(e,t,n)};jd.useInsertionEffect=function(e,t){return se.current.useInsertionEffect(e,t)};jd.useLayoutEffect=function(e,t){return se.current.useLayoutEffect(e,t)};jd.useMemo=function(e,t){return se.current.useMemo(e,t)};jd.useReducer=function(e,t,n){return se.current.useReducer(e,t,n)};jd.useRef=function(e){return se.current.useRef(e)};jd.useState=function(e){return se.current.useState(e)};jd.useSyncExternalStore=function(e,t,n){return se.current.useSyncExternalStore(e,t,n)};jd.useTransition=function(){return se.current.useTransition()};jd.version="18.3.1"});var Ju=Lr(($f)=>{function fo(e,t){var n=e.length;e.push(t);e:for(;0<n;){var r=n-1>>>1,l=e[r];if(0<Dr(l,t))e[r]=t,e[n]=l,n=r;else break e}}function Te(e){return e.length===0?null:e[0]}function Br(e){if(e.length===0)return null;var t=e[0],n=e.pop();if(n!==t){e[0]=n;e:for(var r=0,l=e.length,o=l>>>1;r<o;){var i=2*(r+1)-1,u=e[i],a=i+1,d=e[a];if(0>Dr(u,n))a<l&&0>Dr(d,u)?(e[r]=d,e[a]=n,r=a):(e[r]=u,e[i]=n,r=i);else if(a<l&&0>Dr(d,n))e[r]=d,e[a]=n,r=a;else break e}}return t}function Dr(e,t){var n=e.sortIndex-t.sortIndex;return n!==0?n:e.id-t.id}if(typeof performance==="object"&&typeof performance.now==="function")po=performance,$f.unstable_now=function(){return po.now()};else Ir=Date,mo=Ir.now(),$f.unstable_now=function(){return Ir.now()-mo};var po,Ir,mo,Ve=[],lt=[],If=1,Ce=null,le=3,Ar=!1,Pt=!1,xn=!1,Gu=typeof setTimeout==="function"?setTimeout:null,Yu=typeof clearTimeout==="function"?clearTimeout:null,Ku=typeof setImmediate<"u"?setImmediate:null;typeof navigator<"u"&&navigator.scheduling!==void 0&&navigator.scheduling.isInputPending!==void 0&&navigator.scheduling.isInputPending.bind(navigator.scheduling);function vo(e){for(var t=Te(lt);t!==null;){if(t.callback===null)Br(lt);else if(t.startTime<=e)Br(lt),t.sortIndex=t.expirationTime,fo(Ve,t);else break;t=Te(lt)}}function yo(e){if(xn=!1,vo(e),!Pt)if(Te(Ve)!==null)Pt=!0,ko(go);else{var t=Te(lt);t!==null&&wo(yo,t.startTime-e)}}function go(e,t){Pt=!1,xn&&(xn=!1,Yu(_n),_n=-1),Ar=!0;var n=le;try{vo(t);for(Ce=Te(Ve);Ce!==null&&(!(Ce.expirationTime>t)||e&&!Zu());){var r=Ce.callback;if(typeof r==="function"){Ce.callback=null,le=Ce.priorityLevel;var l=r(Ce.expirationTime<=t);t=$f.unstable_now(),typeof l==="function"?Ce.callback=l:Ce===Te(Ve)&&Br(Ve),vo(t)}else Br(Ve);Ce=Te(Ve)}if(Ce!==null)var o=!0;else{var i=Te(lt);i!==null&&wo(yo,i.startTime-t),o=!1}return o}finally{Ce=null,le=n,Ar=!1}}var Hr=!1,$r=null,_n=-1,Xu=5,qu=-1;function Zu(){return $f.unstable_now()-qu<Xu?!1:!0}function co(){if($r!==null){var e=$f.unstable_now();qu=e;var t=!0;try{t=$r(!0,e)}finally{t?En():(Hr=!1,$r=null)}}else Hr=!1}var En;if(typeof Ku==="function")En=function(){Ku(co)};else if(typeof MessageChannel<"u")Vr=new MessageChannel,ho=Vr.port2,Vr.port1.onmessage=co,En=function(){ho.postMessage(null)};else En=function(){Gu(co,0)};var Vr,ho;function ko(e){$r=e,Hr||(Hr=!0,En())}function wo(e,t){_n=Gu(function(){e($f.unstable_now())},t)}$f.unstable_IdlePriority=5;$f.unstable_ImmediatePriority=1;$f.unstable_LowPriority=4;$f.unstable_NormalPriority=3;$f.unstable_Profiling=null;$f.unstable_UserBlockingPriority=2;$f.unstable_cancelCallback=function(e){e.callback=null};$f.unstable_continueExecution=function(){Pt||Ar||(Pt=!0,ko(go))};$f.unstable_forceFrameRate=function(e){0>e||125<e?console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"):Xu=0<e?Math.floor(1000/e):5};$f.unstable_getCurrentPriorityLevel=function(){return le};$f.unstable_getFirstCallbackNode=function(){return Te(Ve)};$f.unstable_next=function(e){switch(le){case 1:case 2:case 3:var t=3;break;default:t=le}var n=le;le=t;try{return e()}finally{le=n}};$f.unstable_pauseExecution=function(){};$f.unstable_requestPaint=function(){};$f.unstable_runWithPriority=function(e,t){switch(e){case 1:case 2:case 3:case 4:case 5:break;default:e=3}var n=le;le=e;try{return t()}finally{le=n}};$f.unstable_scheduleCallback=function(e,t,n){var r=$f.unstable_now();switch(typeof n==="object"&&n!==null?(n=n.delay,n=typeof n==="number"&&0<n?r+n:r):n=r,e){case 1:var l=-1;break;case 2:l=250;break;case 5:l=1073741823;break;case 4:l=1e4;break;default:l=5000}return l=n+l,e={id:If++,callback:t,priorityLevel:e,startTime:n,expirationTime:l,sortIndex:-1},n>r?(e.sortIndex=n,fo(lt,e),Te(Ve)===null&&e===Te(lt)&&(xn?(Yu(_n),_n=-1):xn=!0,wo(yo,n-r))):(e.sortIndex=l,fo(Ve,e),Pt||Ar||(Pt=!0,ko(go))),e};$f.unstable_shouldYield=Zu;$f.unstable_wrapCallback=function(e){var t=le;return function(){var n=le;le=t;try{return e.apply(this,arguments)}finally{le=n}}}});var _u={};Dd(_u,{version:()=>dd,unstable_renderSubtreeIntoContainer:()=>cd,unstable_batchedUpdates:()=>sd,unmountComponentAtNode:()=>ad,render:()=>ud,hydrateRoot:()=>id,hydrate:()=>od,flushSync:()=>ld,findDOMNode:()=>rd,createRoot:()=>nd,createPortal:()=>td,__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED:()=>ed});function k(e){for(var t="https://reactjs.org/docs/error-decoder.html?invariant="+e,n=1;n<arguments.length;n++)t+="&args[]="+encodeURIComponent(arguments[n]);return"Minified React error #"+e+"; visit "+t+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function At(e,t){fn(e,t),fn(e+"Capture",t)}function fn(e,t){Jn[e]=t;for(e=0;e<t.length;e++)rs.add(t[e])}function lp(e){if(Ho.call(ju,e))return!0;if(Ho.call(bu,e))return!1;if(rp.test(e))return ju[e]=!0;return bu[e]=!0,!1}function op(e,t,n,r){if(n!==null&&n.type===0)return!1;switch(typeof t){case"function":case"symbol":return!0;case"boolean":if(r)return!1;if(n!==null)return!n.acceptsBooleans;return e=e.toLowerCase().slice(0,5),e!=="data-"&&e!=="aria-";default:return!1}}function ip(e,t,n,r){if(t===null||typeof t>"u"||op(e,t,n,r))return!0;if(r)return!1;if(n!==null)switch(n.type){case 3:return!t;case 4:return t===!1;case 5:return isNaN(t);case 6:return isNaN(t)||1>t}return!1}function fe(e,t,n,r,l,o,i){this.acceptsBooleans=t===2||t===3||t===4,this.attributeName=r,this.attributeNamespace=l,this.mustUseProperty=n,this.propertyName=e,this.type=t,this.sanitizeURL=o,this.removeEmptyString=i}function Ii(e){return e[1].toUpperCase()}function $i(e,t,n,r){var l=re.hasOwnProperty(t)?re[t]:null;if(l!==null?l.type!==0:r||!(2<t.length)||t[0]!=="o"&&t[0]!=="O"||t[1]!=="n"&&t[1]!=="N")ip(t,n,l,r)&&(n=null),r||l===null?lp(t)&&(n===null?e.removeAttribute(t):e.setAttribute(t,""+n)):l.mustUseProperty?e[l.propertyName]=n===null?l.type===3?!1:"":n:(t=l.attributeName,r=l.attributeNamespace,n===null?e.removeAttribute(t):(l=l.type,n=l===3||l===4&&n===!0?"":""+n,r?e.setAttributeNS(r,t,n):e.setAttribute(t,n)))}function Pn(e){if(e===null||typeof e!=="object")return null;return e=ea&&e[ea]||e["@@iterator"],typeof e==="function"?e:null}function Rn(e){if(So===void 0)try{throw Error()}catch(n){var t=n.stack.trim().match(/\n( *(at )?)/);So=t&&t[1]||""}return`
 `+So+e}function Co(e,t){if(!e||No)return"";No=!0;var n=Error.prepareStackTrace;Error.prepareStackTrace=void 0;try{if(t)if(t=function(){throw Error()},Object.defineProperty(t.prototype,"props",{set:function(){throw Error()}}),typeof Reflect==="object"&&Reflect.construct){try{Reflect.construct(t,[])}catch(d){var r=d}Reflect.construct(e,[],t)}else{try{t.call()}catch(d){r=d}e.call(t.prototype)}else{try{throw Error()}catch(d){r=d}e()}}catch(d){if(d&&r&&typeof d.stack==="string"){for(var l=d.stack.split(`
@@ -2645,14 +2665,64 @@ w("div",{children:[
   var TRIAL_MS=3*24*60*60*1000;
   function storeGet(k){try{return (window.KassalawiStore&&KassalawiStore.get(k))||localStorage.getItem(k);}catch(e){return null;}}
   function storeSet(k,v){try{if(window.KassalawiStore)KassalawiStore.set(k,v);}catch(e){}try{localStorage.setItem(k,v);}catch(e){}}
+  function pad2(n){return (n<10?'0':'')+n;}
   function deviceCode(){
     var d=storeGet('kassalawi_device_v1');
     if(!d){
-      var a=new Uint8Array(6);crypto.getRandomValues(a);
-      d='KS-'+Array.from(a).map(function(b){return b.toString(16).padStart(2,'0');}).join('').toUpperCase();
+      var hex='',i,b;
+      for(i=0;i<6;i++){
+        if(window.crypto&&crypto.getRandomValues){var a=new Uint8Array(1);crypto.getRandomValues(a);b=a[0];}
+        else b=Math.floor(Math.random()*256);
+        hex+=pad2(b.toString(16));
+      }
+      d='KS-'+hex.toUpperCase();
       storeSet('kassalawi_device_v1',d);
     }
     return d;
+  }
+  function sha256(ascii){
+    function rr(v,a){return (v>>>a)|(v<<(32-a));}
+    var maxWord=Math.pow(2,32),result='';
+    var words=[],asciiBitLength=ascii.length*8;
+    var hash=sha256.h=sha256.h||[],k=sha256.k=sha256.k||[];
+    var primeCounter=k.length,isComposite={};
+    for(var candidate=2;primeCounter<64;candidate++){
+      if(!isComposite[candidate]){
+        for(var i=0;i<313;i+=candidate){isComposite[i]=candidate;}
+        hash[primeCounter]=(Math.pow(candidate,.5)*maxWord)|0;
+        k[primeCounter++]=(Math.pow(candidate,1/3)*maxWord)|0;
+      }
+    }
+    ascii+='\x80';
+    while(ascii.length%64-56)ascii+='\x00';
+    for(var i=0;i<ascii.length;i++){
+      var j=ascii.charCodeAt(i);
+      if(j>>8)return '';
+      words[i>>2]|=j<<((3-i)%4)*8;
+    }
+    words[words.length]=(asciiBitLength/maxWord)|0;
+    words[words.length]=asciiBitLength;
+    for(var j=0;j<words.length;){
+      var w=words.slice(j,j+=16),oldHash=hash;
+      hash=hash.slice(0,8);
+      for(var i=0;i<64;i++){
+        var w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+        var temp1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]
+          +(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]
+          +(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+        var temp2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+        hash=[(temp1+temp2)|0].concat(hash);
+        hash[4]=(hash[4]+temp1)|0;
+      }
+      for(var i=0;i<8;i++){hash[i]=(hash[i]+oldHash[i])|0;}
+    }
+    for(var i=0;i<8;i++){
+      for(var j=3;j+1;j--){
+        var b=(hash[i]>>(j*8))&255;
+        result+=((b<16)?'0':'')+b.toString(16);
+      }
+    }
+    return result;
   }
   function effNow(){
     var seen=+storeGet('kassalawi_trial_seen_v1')||0;
@@ -2660,9 +2730,8 @@ w("div",{children:[
     if(n>seen){storeSet('kassalawi_trial_seen_v1',String(n));seen=n;}
     return seen;
   }
-  function trialStart(){return +storeGet('kassalawi_trial_v1')||0;}
   function trialRemaining(){
-    var s=trialStart();
+    var s=+storeGet('kassalawi_trial_v1')||0;
     if(!s)return null;
     return TRIAL_MS-(effNow()-s);
   }
@@ -2673,35 +2742,30 @@ w("div",{children:[
     if(hours>1)return 'باقي '+hours+' ساعة';
     return 'باقي أقل من ساعة';
   }
-  async function expected(dev,exp){
-    var data=new TextEncoder().encode(dev+'|'+exp+'|'+SECRET);
-    var h=await crypto.subtle.digest('SHA-256',data);
-    return Array.from(new Uint8Array(h)).map(function(b){return b.toString(16).padStart(2,'0');}).join('').toUpperCase().slice(0,8);
-  }
-  async function valid(code){
-    code=String(code||'').trim().toUpperCase().replace(/\s+/g,'');
+  function valid(code){
+    code=String(code||'').replace(/^\s+|\s+$/g,'').toUpperCase().replace(/\s+/g,'');
     var m=code.match(/^KS-(\d{4})-([0-9A-F]{4})-([0-9A-F]{4})$/);
     if(!m)return false;
-    var exp=m[1], now=new Date();
-    var cur=String(now.getFullYear()).slice(2)+String(now.getMonth()+1).padStart(2,'0');
-    if(exp<cur)return false;
-    return (await expected(deviceCode(),exp))===(m[2]+m[3]);
+    var now=new Date();
+    var cur=String(now.getFullYear()).slice(2)+pad2(now.getMonth()+1);
+    if(m[1]<cur)return false;
+    return sha256(deviceCode()+'|'+m[1]+'|'+SECRET).toUpperCase().slice(0,8)===(m[2]+m[3]);
   }
   function showBanner(){
     var rem=trialRemaining();
     if(rem===null||rem<=0)return;
     var old=document.getElementById('ks-trial-banner');
-    if(old)old.remove();
+    if(old&&old.parentNode)old.parentNode.removeChild(old);
     var b=document.createElement('button');
     b.id='ks-trial-banner';
     b.textContent='التشغيل المجاني: '+remainingText(rem)+'، اضغط للتفعيل';
-    b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483646;background:#07202b;color:#2dd4bf;border:1px solid #22d3ee;border-radius:999px;padding:6px 16px;font-size:13px;font-weight:900;font-family:Cairo,system-ui,sans-serif;direction:rtl;white-space:nowrap';
+    b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);-webkit-transform:translateX(-50%);z-index:2147483646;background:#07202b;color:#2dd4bf;border:1px solid #22d3ee;border-radius:999px;padding:6px 16px;font-size:13px;font-weight:900;font-family:Cairo,system-ui,sans-serif;direction:rtl;white-space:nowrap';
     b.onclick=function(){showOverlay();};
     document.body.appendChild(b);
   }
   function showOverlay(){
     var old=document.getElementById('ks-license');
-    if(old)old.remove();
+    if(old&&old.parentNode)old.parentNode.removeChild(old);
     var dev=deviceCode();
     var rem=trialRemaining();
     var trialAvail=(rem===null);
@@ -2711,29 +2775,29 @@ w("div",{children:[
       :'انتهى التشغيل المجاني، فعّل البرنامج للمتابعة';
     var ov=document.createElement('div');
     ov.id='ks-license';
-    ov.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#04141c;color:#fff;direction:rtl;font-family:Cairo,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;overflow:auto';
+    ov.style.cssText='position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;background:#04141c;color:#fff;direction:rtl;font-family:Cairo,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;overflow:auto';
     ov.innerHTML='<div style="width:100%;max-width:420px;background:#07202b;border:1px solid #164e63;border-radius:24px;padding:24px;box-sizing:border-box">'
       +'<h1 style="margin:0 0 6px;font-size:26px;font-weight:900;text-align:center">كسلاوي</h1>'
       +'<p style="margin:0 0 18px;text-align:center;color:#94a3b8;font-weight:700">'+sub+'</p>'
-      +(trialAvail?'<button id="ks-trial" style="width:100%;margin-bottom:18px;padding:14px;border-radius:14px;border:0;background:linear-gradient(180deg,#5eead4,#0d9488);color:#000;font-size:18px;font-weight:900;font-family:inherit">تشغيل مجاني لمدة 3 أيام</button>':'')
+      +(trialAvail?'<button id="ks-trial" style="width:100%;margin-bottom:18px;padding:14px;border-radius:14px;border:0;background:#0d9488;color:#000;font-size:18px;font-weight:900;font-family:inherit">تشغيل مجاني لمدة 3 أيام</button>':'')
       +'<p style="margin:0 0 8px;font-weight:800">كود الجهاز، أرسلو للمالك:</p>'
       +'<div dir="ltr" style="background:#04141c;border:1px dashed #22d3ee;border-radius:14px;padding:14px;text-align:center;font-size:20px;font-weight:900;letter-spacing:1px">'+dev+'</div>'
       +'<button id="ks-copy" style="width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1px solid #22d3ee;background:transparent;color:#22d3ee;font-size:16px;font-weight:900;font-family:inherit">نسخ كود الجهاز</button>'
       +'<p style="margin:18px 0 8px;font-weight:800">كود التفعيل:</p>'
       +'<input id="ks-code" dir="ltr" placeholder="KS-0000-0000-0000" style="width:100%;box-sizing:border-box;background:#04141c;border:1px solid #164e63;border-radius:14px;padding:14px;color:#fff;font-size:17px;font-weight:800;text-align:center;font-family:inherit">'
-      +'<button id="ks-go" style="width:100%;margin-top:12px;padding:14px;border-radius:14px;border:0;background:linear-gradient(180deg,#67e8f9,#0891b2);color:#000;font-size:18px;font-weight:900;font-family:inherit">تفعيل البرنامج</button>'
+      +'<button id="ks-go" style="width:100%;margin-top:12px;padding:14px;border-radius:14px;border:0;background:#0891b2;color:#000;font-size:18px;font-weight:900;font-family:inherit">تفعيل البرنامج</button>'
       +(trialActive?'<button id="ks-close" style="width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1px solid #164e63;background:transparent;color:#94a3b8;font-size:16px;font-weight:900;font-family:inherit">إغلاق والمتابعة مجاناً</button>':'')
       +'<p id="ks-msg" style="margin:12px 0 0;text-align:center;font-weight:800;color:#fb7185;min-height:24px"></p></div>';
     document.body.appendChild(ov);
     if(trialAvail){
       document.getElementById('ks-trial').onclick=function(){
         storeSet('kassalawi_trial_v1',String(effNow()));
-        ov.remove();
+        ov.parentNode.removeChild(ov);
         showBanner();
       };
     }
     if(trialActive){
-      document.getElementById('ks-close').onclick=function(){ov.remove();};
+      document.getElementById('ks-close').onclick=function(){ov.parentNode.removeChild(ov);};
     }
     document.getElementById('ks-copy').onclick=function(){
       try{if(window.KassalawiStore&&KassalawiStore.copyText)KassalawiStore.copyText(dev);}catch(e){}
@@ -2741,13 +2805,13 @@ w("div",{children:[
       msg.style.color='#2dd4bf';
       msg.textContent='اتنسخ كود الجهاز.';
     };
-    document.getElementById('ks-go').onclick=async function(){
+    document.getElementById('ks-go').onclick=function(){
       var code=document.getElementById('ks-code').value;
-      if(await valid(code)){
-        storeSet('kassalawi_license_v1',code.trim().toUpperCase());
-        ov.remove();
+      if(valid(code)){
+        storeSet('kassalawi_license_v1',code.replace(/^\s+|\s+$/g,'').toUpperCase());
+        ov.parentNode.removeChild(ov);
         var banner=document.getElementById('ks-trial-banner');
-        if(banner)banner.remove();
+        if(banner&&banner.parentNode)banner.parentNode.removeChild(banner);
       }else{
         var msg=document.getElementById('ks-msg');
         msg.style.color='#fb7185';
@@ -2755,9 +2819,10 @@ w("div",{children:[
       }
     };
   }
-  async function start(){
+  function start(){
+    if(window.__ksOldWebView)return;
     var saved=storeGet('kassalawi_license_v1');
-    if(saved && await valid(saved))return;
+    if(saved&&valid(saved))return;
     var rem=trialRemaining();
     if(rem!==null&&rem>0){showBanner();return;}
     showOverlay();

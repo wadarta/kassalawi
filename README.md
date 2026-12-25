@@ -1,1 +1,1 @@
-Kassalawi v24 - free 3-day trial before license activation.
+Kassalawi v25 - compatible with Android 5+ phones, all screen sizes and densities.
