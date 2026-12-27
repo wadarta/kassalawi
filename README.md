@@ -1,1 +1,1 @@
-Kassalawi v29 - removed appearance box, theme toggle only from top button.
+Kassalawi v30 - removed SSID field from router connection section.
