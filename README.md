@@ -1,1 +1,1 @@
-Kassalawi v30 - removed SSID field from router connection section.
+Kassalawi v31 - full printing tab with all-cards preview, print/PDF/copy controls.
