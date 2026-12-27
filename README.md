@@ -1,1 +1,1 @@
-Kassalawi v27 - WhatsApp activation sends device code alone.
+Kassalawi v29 - removed appearance box, theme toggle only from top button.
